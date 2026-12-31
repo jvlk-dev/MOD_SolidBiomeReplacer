@@ -32,6 +32,12 @@ Generated on first launch at `config/solid_biome_replacer.json`:
 
 ```json
 {
+  "temperature": {
+    "enabled": true,
+    "base_y": 80,
+    "target_snow_line_y": 400,
+    "lapse_divisor": 3200.0
+  },
   "noise": {
     "enabled": true,
     "scale": 0.005,
@@ -59,6 +65,14 @@ Generated on first launch at `config/solid_biome_replacer.json`:
 }
 ```
 
+- `temperature.enabled = false` restores vanilla's 800-block temperature lapse rate.
+- `temperature.base_y` is the elevation above which temperature starts falling (default 80).
+- `temperature.lapse_divisor` is the vertical divisor (default `3200.0`, 4x vanilla's `800.0`),
+  keeping temperate biomes above freezing until high elevations in 1000m+ worlds.
+- `temperature.target_snow_line_y` is an intuitive alternative (default 400). Omit
+  `lapse_divisor`, or set it to `0`, to derive the divisor per biome with
+  `(target_snow_line_y - base_y) / (base_temp - 0.15)`. An explicit positive `lapse_divisor`
+  overrides the target helper.
 - `from` accepts a single biome ID, an array of biome IDs, or a biome tag such as
   `"#minecraft:is_forest"`.
 - `zones` are evaluated in order; `min_y` is inclusive and `max_y` is exclusive. Zone bounds are
@@ -99,6 +113,10 @@ complete set of real biome sampling paths instead:
 - `BiomeSourceMixin` redirects the direct `getNoiseBiome` calls inside `BiomeSource`'s own
   concrete search methods (`getBiomesWithin`, `findClosestBiome3d`, `findBiomeHorizontal`), which
   back `/locate biome`, structure placement and command searches.
+- `BiomeMixin` replaces `Biome#getHeightAdjustedTemperature` with the configurable vertical lapse
+  rate so tall worlds do not snow at Y=120-140. Horizontal/2D biome searches fall back to sea
+  level (Y=64) when their requested Y collapses to 0, keeping high-altitude biomes out of surface
+  checks.
 
 Already-filled chunk data and biome managers reading chunk data are never wrapped again, so a
 replacement is applied exactly once.

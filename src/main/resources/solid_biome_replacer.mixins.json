@@ -6,6 +6,7 @@
   "refmap": "solid_biome_replacer.refmap.json",
   "mixins": [
     "BiomeManagerMixin",
+    "BiomeMixin",
     "BiomeSourceMixin",
     "ChunkAccessMixin"
   ],
