@@ -10,16 +10,27 @@ public final class ConfigData {
     public static final double DEFAULT_AMPLITUDE = 32.0D;
 
     public static final ConfigData EMPTY = new ConfigData(
+            TemperatureSettings.defaults(),
             new NoiseSettings(true, DEFAULT_SCALE, DEFAULT_AMPLITUDE),
             List.of()
     );
 
+    private final TemperatureSettings temperature;
     private final NoiseSettings noise;
     private final List<BiomeRule> rules;
 
-    public ConfigData(NoiseSettings noise, List<BiomeRule> rules) {
+    public ConfigData(TemperatureSettings temperature, NoiseSettings noise, List<BiomeRule> rules) {
+        this.temperature = temperature == null ? TemperatureSettings.defaults() : temperature;
         this.noise = noise == null ? new NoiseSettings(true, DEFAULT_SCALE, DEFAULT_AMPLITUDE) : noise;
         this.rules = rules == null ? List.of() : List.copyOf(rules);
+    }
+
+    public ConfigData(NoiseSettings noise, List<BiomeRule> rules) {
+        this(TemperatureSettings.defaults(), noise, rules);
+    }
+
+    public TemperatureSettings temperature() {
+        return this.temperature;
     }
 
     public NoiseSettings noise() {
@@ -28,6 +39,73 @@ public final class ConfigData {
 
     public List<BiomeRule> rules() {
         return this.rules;
+    }
+
+    public static final class TemperatureSettings {
+        public static final int DEFAULT_BASE_Y = 80;
+        public static final int DEFAULT_TARGET_SNOW_LINE_Y = 400;
+        public static final float DEFAULT_LAPSE_DIVISOR = 3200.0F;
+        public static final float FREEZING_TEMPERATURE = 0.15F;
+
+        private final boolean enabled;
+        private final int baseY;
+        private final int targetSnowLineY;
+        private final float lapseDivisor;
+        private final boolean useTargetSnowLine;
+
+        public TemperatureSettings(boolean enabled, int baseY, int targetSnowLineY,
+                                   float lapseDivisor, boolean useTargetSnowLine) {
+            this.enabled = enabled;
+            this.baseY = baseY;
+            this.targetSnowLineY = targetSnowLineY;
+            this.useTargetSnowLine = useTargetSnowLine;
+            this.lapseDivisor = Float.isFinite(lapseDivisor) && lapseDivisor > 0.0F
+                    ? lapseDivisor
+                    : DEFAULT_LAPSE_DIVISOR;
+        }
+
+        public static TemperatureSettings defaults() {
+            return new TemperatureSettings(true, DEFAULT_BASE_Y, DEFAULT_TARGET_SNOW_LINE_Y,
+                    DEFAULT_LAPSE_DIVISOR, false);
+        }
+
+        public boolean enabled() {
+            return this.enabled;
+        }
+
+        public int baseY() {
+            return this.baseY;
+        }
+
+        public int targetSnowLineY() {
+            return this.targetSnowLineY;
+        }
+
+        public float lapseDivisor() {
+            return this.lapseDivisor;
+        }
+
+        public boolean useTargetSnowLine() {
+            return this.useTargetSnowLine;
+        }
+
+        /**
+         * Returns the vertical lapse divisor to use for a biome with the given base temperature.
+         * When the target snow line helper is active, the divisor is derived per biome so that
+         * {@code targetSnowLineY} lands on the freezing threshold.
+         */
+        public float lapseDivisorFor(float baseTemp) {
+            if (!this.useTargetSnowLine) {
+                return this.lapseDivisor;
+            }
+            int span = this.targetSnowLineY - this.baseY;
+            float delta = baseTemp - FREEZING_TEMPERATURE;
+            if (span <= 0 || delta <= 0.0F) {
+                return DEFAULT_LAPSE_DIVISOR;
+            }
+            float derived = span / delta;
+            return Float.isFinite(derived) && derived > 0.0F ? derived : DEFAULT_LAPSE_DIVISOR;
+        }
     }
 
     public static final class NoiseSettings {

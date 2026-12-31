@@ -27,6 +27,12 @@ public final class ConfigManager {
 
     public static final String DEFAULT_CONFIG_JSON = """
             {
+              "temperature": {
+                "enabled": true,
+                "base_y": 80,
+                "target_snow_line_y": 400,
+                "lapse_divisor": 3200.0
+              },
               "noise": {
                 "enabled": true,
                 "scale": 0.005,
@@ -125,6 +131,7 @@ public final class ConfigManager {
             return ConfigData.EMPTY;
         }
 
+        ConfigData.TemperatureSettings temperature = parseTemperature(root.get("temperature"));
         ConfigData.NoiseSettings noise = parseNoise(root.get("noise"));
         List<ConfigData.BiomeRule> rules = new ArrayList<>();
 
@@ -139,7 +146,55 @@ public final class ConfigManager {
             }
         }
 
-        return new ConfigData(noise, rules);
+        return new ConfigData(temperature, noise, rules);
+    }
+
+    private static ConfigData.TemperatureSettings parseTemperature(JsonElement element) {
+        if (element == null || !element.isJsonObject()) {
+            return ConfigData.TemperatureSettings.defaults();
+        }
+
+        JsonObject temperature = element.getAsJsonObject();
+        boolean enabled = readBoolean(temperature.get("enabled"), true);
+        int baseY = readIntOr(temperature.get("base_y"), ConfigData.TemperatureSettings.DEFAULT_BASE_Y, "temperature.base_y");
+        int targetSnowLineY = readIntOr(temperature.get("target_snow_line_y"),
+                ConfigData.TemperatureSettings.DEFAULT_TARGET_SNOW_LINE_Y, "temperature.target_snow_line_y");
+
+        float lapseDivisor = ConfigData.TemperatureSettings.DEFAULT_LAPSE_DIVISOR;
+        boolean useTargetSnowLine = false;
+        JsonElement divisorElement = temperature.get("lapse_divisor");
+        if (divisorElement != null && !divisorElement.isJsonNull()) {
+            double value = readDouble(divisorElement, Double.NaN);
+            if (Double.isFinite(value) && value > 0.0D) {
+                lapseDivisor = (float) value;
+            } else {
+                LOGGER.warn("Invalid temperature.lapse_divisor; deriving divisor from target_snow_line_y");
+                useTargetSnowLine = true;
+            }
+        } else if (temperature.has("target_snow_line_y")) {
+            useTargetSnowLine = true;
+        }
+
+        if (useTargetSnowLine && targetSnowLineY <= baseY) {
+            LOGGER.warn("temperature.target_snow_line_y ({}) must be greater than base_y ({}); using lapse_divisor {}",
+                    targetSnowLineY, baseY, ConfigData.TemperatureSettings.DEFAULT_LAPSE_DIVISOR);
+            useTargetSnowLine = false;
+            lapseDivisor = ConfigData.TemperatureSettings.DEFAULT_LAPSE_DIVISOR;
+        }
+
+        return new ConfigData.TemperatureSettings(enabled, baseY, targetSnowLineY, lapseDivisor, useTargetSnowLine);
+    }
+
+    private static int readIntOr(JsonElement element, int fallback, String fieldName) {
+        if (element == null || element.isJsonNull()) {
+            return fallback;
+        }
+        Integer value = readInt(element);
+        if (value == null) {
+            LOGGER.warn("Invalid {}; falling back to {}", fieldName, fallback);
+            return fallback;
+        }
+        return value;
     }
 
     private static ConfigData.NoiseSettings parseNoise(JsonElement element) {
