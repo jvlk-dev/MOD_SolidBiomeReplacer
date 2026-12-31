@@ -8,25 +8,34 @@ import java.util.List;
 public final class ConfigData {
     public static final double DEFAULT_SCALE = 0.005D;
     public static final double DEFAULT_AMPLITUDE = 32.0D;
+    public static final boolean DEFAULT_CLAMP_SKY_TO_SURFACE = true;
 
     public static final ConfigData EMPTY = new ConfigData(
             TemperatureSettings.defaults(),
             new NoiseSettings(true, DEFAULT_SCALE, DEFAULT_AMPLITUDE),
+            DEFAULT_CLAMP_SKY_TO_SURFACE,
             List.of()
     );
 
     private final TemperatureSettings temperature;
     private final NoiseSettings noise;
+    private final boolean clampSkyToSurface;
     private final List<BiomeRule> rules;
 
-    public ConfigData(TemperatureSettings temperature, NoiseSettings noise, List<BiomeRule> rules) {
+    public ConfigData(TemperatureSettings temperature, NoiseSettings noise, boolean clampSkyToSurface,
+                      List<BiomeRule> rules) {
         this.temperature = temperature == null ? TemperatureSettings.defaults() : temperature;
         this.noise = noise == null ? new NoiseSettings(true, DEFAULT_SCALE, DEFAULT_AMPLITUDE) : noise;
+        this.clampSkyToSurface = clampSkyToSurface;
         this.rules = rules == null ? List.of() : List.copyOf(rules);
     }
 
+    public ConfigData(TemperatureSettings temperature, NoiseSettings noise, List<BiomeRule> rules) {
+        this(temperature, noise, DEFAULT_CLAMP_SKY_TO_SURFACE, rules);
+    }
+
     public ConfigData(NoiseSettings noise, List<BiomeRule> rules) {
-        this(TemperatureSettings.defaults(), noise, rules);
+        this(TemperatureSettings.defaults(), noise, DEFAULT_CLAMP_SKY_TO_SURFACE, rules);
     }
 
     public TemperatureSettings temperature() {
@@ -35,6 +44,10 @@ public final class ConfigData {
 
     public NoiseSettings noise() {
         return this.noise;
+    }
+
+    public boolean clampSkyToSurface() {
+        return this.clampSkyToSurface;
     }
 
     public List<BiomeRule> rules() {
