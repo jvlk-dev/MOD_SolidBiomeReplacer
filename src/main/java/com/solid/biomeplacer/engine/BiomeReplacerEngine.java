@@ -110,9 +110,9 @@ public final class BiomeReplacerEngine {
         boolean noiseEnabled = noiseSettings.enabled() && amplitude != 0.0F;
         FastNoiseLite noise = noiseEnabled ? new FastNoiseLite(seed) : null;
 
-        STATE = new BakedState(noiseEnabled, scale, amplitude, noise, bakedRules);
-        LOGGER.info("Baked {} biome source(s), {} rule(s), {} zone(s) (noise {}, seed {})",
-                bakedRules.size(), resolvedRules, bakedZoneCount, noiseEnabled, seed);
+        STATE = new BakedState(noiseEnabled, scale, amplitude, noise, config.clampSkyToSurface(), bakedRules);
+        LOGGER.info("Baked {} biome source(s), {} rule(s), {} zone(s) (noise {}, clamp_sky_to_surface {}, seed {})",
+                bakedRules.size(), resolvedRules, bakedZoneCount, noiseEnabled, config.clampSkyToSurface(), seed);
     }
 
     public static void clear() {
@@ -121,6 +121,11 @@ public final class BiomeReplacerEngine {
 
     public static boolean isActive() {
         return STATE != BakedState.EMPTY;
+    }
+
+    public static boolean needsSurfaceContext() {
+        BakedState state = STATE;
+        return state != BakedState.EMPTY && state.clampSkyToSurface;
     }
 
     /**
@@ -141,7 +146,18 @@ public final class BiomeReplacerEngine {
             return original;
         }
 
-        int effectiveY = quartY << 2;
+        int blockY = quartY << 2;
+        if (state.clampSkyToSurface) {
+            SurfaceContext context = SurfaceContext.current();
+            if (context != null) {
+                int surfaceY = context.surfaceY(quartX, quartZ);
+                if (surfaceY > context.minBuildHeight() && blockY > surfaceY) {
+                    blockY = surfaceY;
+                }
+            }
+        }
+
+        int effectiveY = blockY;
         if (state.noiseEnabled) {
             int blockX = quartX << 2;
             int blockZ = quartZ << 2;
@@ -228,20 +244,22 @@ public final class BiomeReplacerEngine {
     }
 
     private static final class BakedState {
-        private static final BakedState EMPTY = new BakedState(false, 0.0F, 0.0F, null, new IdentityHashMap<>());
+        private static final BakedState EMPTY = new BakedState(false, 0.0F, 0.0F, null, true, new IdentityHashMap<>());
 
         private final boolean noiseEnabled;
         private final float scale;
         private final float amplitude;
         private final FastNoiseLite noise;
+        private final boolean clampSkyToSurface;
         private final IdentityHashMap<Holder<Biome>, ZoneSet> rules;
 
         private BakedState(boolean noiseEnabled, float scale, float amplitude, FastNoiseLite noise,
-                           IdentityHashMap<Holder<Biome>, ZoneSet> rules) {
+                           boolean clampSkyToSurface, IdentityHashMap<Holder<Biome>, ZoneSet> rules) {
             this.noiseEnabled = noiseEnabled;
             this.scale = scale;
             this.amplitude = amplitude;
             this.noise = noise;
+            this.clampSkyToSurface = clampSkyToSurface;
             this.rules = rules;
         }
     }

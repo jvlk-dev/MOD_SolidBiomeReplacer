@@ -27,6 +27,7 @@ public final class ConfigManager {
 
     public static final String DEFAULT_CONFIG_JSON = """
             {
+              "clamp_sky_to_surface": true,
               "temperature": {
                 "enabled": true,
                 "base_y": 80,
@@ -96,7 +97,8 @@ public final class ConfigManager {
             String json = Files.readString(path, StandardCharsets.UTF_8);
             ConfigData parsed = parse(json);
             cached = parsed;
-            LOGGER.info("Loaded {} biome replacement rule(s) from {}", parsed.rules().size(), path);
+            LOGGER.info("Loaded {} biome replacement rule(s) from {} (clamp_sky_to_surface={})",
+                    parsed.rules().size(), path, parsed.clampSkyToSurface());
             return parsed;
         } catch (Exception e) {
             LOGGER.error("Failed to load configuration from {}; biome replacement disabled", path, e);
@@ -133,6 +135,8 @@ public final class ConfigManager {
 
         ConfigData.TemperatureSettings temperature = parseTemperature(root.get("temperature"));
         ConfigData.NoiseSettings noise = parseNoise(root.get("noise"));
+        boolean clampSkyToSurface = readBooleanOr(root.get("clamp_sky_to_surface"),
+                ConfigData.DEFAULT_CLAMP_SKY_TO_SURFACE, "clamp_sky_to_surface");
         List<ConfigData.BiomeRule> rules = new ArrayList<>();
 
         JsonElement rulesElement = root.get("rules");
@@ -146,7 +150,7 @@ public final class ConfigManager {
             }
         }
 
-        return new ConfigData(temperature, noise, rules);
+        return new ConfigData(temperature, noise, clampSkyToSurface, rules);
     }
 
     private static ConfigData.TemperatureSettings parseTemperature(JsonElement element) {
@@ -302,6 +306,17 @@ public final class ConfigManager {
         if (element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean()) {
             return element.getAsBoolean();
         }
+        return fallback;
+    }
+
+    private static boolean readBooleanOr(JsonElement element, boolean fallback, String fieldName) {
+        if (element == null || element.isJsonNull()) {
+            return fallback;
+        }
+        if (element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean()) {
+            return element.getAsBoolean();
+        }
+        LOGGER.warn("Invalid {}; falling back to {}", fieldName, fallback);
         return fallback;
     }
 

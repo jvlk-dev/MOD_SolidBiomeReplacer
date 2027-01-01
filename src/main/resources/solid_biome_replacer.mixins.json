@@ -8,7 +8,9 @@
     "BiomeManagerMixin",
     "BiomeMixin",
     "BiomeSourceMixin",
-    "ChunkAccessMixin"
+    "ChunkAccessMixin",
+    "ChunkGeneratorMixin",
+    "NoiseBasedChunkGeneratorMixin"
   ],
   "injectors": {
     "defaultRequire": 1

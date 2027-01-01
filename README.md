@@ -20,8 +20,15 @@ returned biome when its elevation falls inside a configured zone:
 blockX = quartX << 2
 blockZ = quartZ << 2
 blockY = quartY << 2
-effectiveY = blockY + (int) (Noise2D(blockX * scale, blockZ * scale) * amplitude)
+evaluatedY = min(blockY, surfaceY)   // when clamp_sky_to_surface is enabled
+effectiveY = evaluatedY + (int) (Noise2D(blockX * scale, blockZ * scale) * amplitude)
 ```
+
+When `clamp_sky_to_surface` is enabled, the surface height of every 4x4 quart column in the
+chunk is sampled before the chunk's biomes are filled. Quart columns above that surface (empty
+sky above lowlands or oceans) are evaluated at the terrain height instead of their raw Y
+coordinate, so high-altitude biomes are not written into empty sky. Direct biome queries
+outside chunk generation (such as `/locate biome`) fall back to the raw Y coordinate.
 
 The replacement is applied before terrain features, carvers and structure placement sample the
 biome, so the whole world (surface blocks, vegetation, mobs, structures) stays consistent.
@@ -32,6 +39,7 @@ Generated on first launch at `config/solid_biome_replacer.json`:
 
 ```json
 {
+  "clamp_sky_to_surface": true,
   "temperature": {
     "enabled": true,
     "base_y": 80,
@@ -65,6 +73,9 @@ Generated on first launch at `config/solid_biome_replacer.json`:
 }
 ```
 
+- `clamp_sky_to_surface` (default `true`) clamps biome evaluation above the terrain surface to the
+  sampled surface height during chunk biome generation, keeping alpine biomes out of empty sky
+  above lowlands. Older configs without this field default to `true`.
 - `temperature.enabled = false` restores vanilla's 800-block temperature lapse rate.
 - `temperature.base_y` is the elevation above which temperature starts falling (default 80).
 - `temperature.lapse_divisor` is the vertical divisor (default `3200.0`, 4x vanilla's `800.0`),
@@ -105,6 +116,11 @@ The biome sampling path is designed to run hundreds of thousands of times per ch
 `@Inject` at its `RETURN` is not possible; implementations supply the body. The mod intercepts the
 complete set of real biome sampling paths instead:
 
+- `ChunkGeneratorMixin` and `NoiseBasedChunkGeneratorMixin` wrap the asynchronous biome-fill
+  task created by `ChunkGenerator#createBiomes` (and the `NoiseBasedChunkGenerator` override).
+  Before `fillBiomesFromNoise` runs, the 16 quart-column surface heights for the chunk are
+  sampled through `getBaseHeight(..., WORLD_SURFACE_WG, ...)` and stored in a nestable
+  `ThreadLocal` `SurfaceContext`, which is always restored in a `finally` block.
 - `ChunkAccessMixin` wraps the `BiomeResolver` passed to `ChunkAccess#fillBiomesFromNoise`, which
   fills the 4x4x4 biome grid during chunk generation. This covers vanilla and modded biome
   sources, as well as modded chunk generators, without double-applying replacements.
